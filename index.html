@@ -4123,6 +4123,7 @@ body.big-current .ex-current .set-row.done:not(.set-current) { opacity: 0.8; }
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonAllBtn" type="button">Copy full message</button>
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonWrapBtn" type="button">Copy wrapper message</button>
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonGlucoseBtn" type="button">Copy glucose message</button>
+            <button class="btn btn-secondary btn-sm" id="copyHealthJsonEverythingBtn" type="button">Copy everything message</button>
           </div>
           <div id="healthCopyMsg" class="hs-status"></div>
           <div class="settings-row" style="align-items:center">
@@ -4521,6 +4522,7 @@ function healthInboxUrl() { return `https://firestore.googleapis.com/v1/projects
 const HEALTH_MESSAGE_WORDS = { date: 'DATE', steps: 'STEPS', restHR: 'RESTINGHR', sleepHrs: 'SLEEPHOURS', healthMin: 'EXERCISEMIN', sleepScore: 'SLEEPSCORE', activeCal: 'ACTIVECAL', distanceMi: 'MILES', hrv: 'HRV', glucose: 'FIRSTGLUCOSE', glucoseAvg: 'GLUCOSEAVG', glucoseMin: 'GLUCOSELOW', glucoseMax: 'GLUCOSEHIGH', healthSyncedAt: 'NOW' };
 function healthInboxMessage(kind) {
   if (kind === 'wrap') return '{"fields":{"q":{"stringValue":"TEXT"}}}';
+  if (kind === 'everything') return '{"fields":{' + ['date', 'steps', 'restHR', 'sleepHrs', 'healthMin', 'sleepScore', 'activeCal', 'distanceMi', 'hrv', 'glucose', 'glucoseAvg', 'glucoseMin', 'glucoseMax', 'healthSyncedAt'].map(k => `"${k}":{"stringValue":"${HEALTH_MESSAGE_WORDS[k]}"}`).join(',') + '}}';
   if (kind === 'glucose') return '{"fields":{' + ['date', 'glucose', 'glucoseAvg', 'glucoseMin', 'glucoseMax', 'healthSyncedAt'].map(k => `"${k}":{"stringValue":"${HEALTH_MESSAGE_WORDS[k]}"}`).join(',') + '}}';
   const keys = kind === 'steps' ? ['date', 'steps', 'healthSyncedAt'] : ['date', 'steps', 'restHR', 'sleepHrs', 'healthMin', 'sleepScore', 'activeCal', 'distanceMi', 'hrv', 'healthSyncedAt'];
   return '{"fields":{' + keys.map(k => `"${k}":{"stringValue":"${HEALTH_MESSAGE_WORDS[k]}"}`).join(',') + '}}';
@@ -4553,6 +4555,9 @@ function buildHealthSetupSheet() {
     '',
     'MESSAGE (glucose monitor, e.g. Dexcom through Apple Health: one reading-summary per day)',
     healthInboxMessage('glucose'),
+    'MESSAGE (everything in one: all health numbers + glucose; use this if one Shortcut sends both)',
+    healthInboxMessage('everything'),
+    'Send ONE message per run: a second send replaces the first before the tracker opens, so keep everything in one Shortcut.',
     'FIRSTGLUCOSE = the day\'s first reading (used as fasting), GLUCOSEAVG / GLUCOSELOW / GLUCOSEHIGH = today\'s average, lowest and highest, all mg/dL. Dexcom G7 reaches Apple Health about 3 hours late.',
     '',
     'IF YOUR SHORTCUT ALREADY BUILDS A TEXT LIKE ?steps=...&hrv=... (the old Open URL way) you can keep it',
@@ -4619,6 +4624,7 @@ async function testHealthRest() {
   copy('copyHealthJsonAllBtn', () => healthInboxMessage('all'), 'full message');
   copy('copyHealthJsonWrapBtn', () => healthInboxMessage('wrap'), 'wrapper message');
   copy('copyHealthJsonGlucoseBtn', () => healthInboxMessage('glucose'), 'glucose message');
+  copy('copyHealthJsonEverythingBtn', () => healthInboxMessage('everything'), 'everything message');
 })();
 (function wireHealthRestTest() { const b = document.getElementById('testHealthRestBtn'); if (b) b.addEventListener('click', testHealthRest); })();
 (function wireHealthSetup() {

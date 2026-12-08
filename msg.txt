@@ -1,9 +1,4 @@
-Glucose monitor sync (Dexcom via Apple Health) (t_f101)
-
-- Shortcut message with first/avg/low/high glucose; validated, filed per day.
-- Home glucose card shows the day's average, low and high.
-- Food & fitness shows glucose cards once a reading exists; doses stay hidden.
-- Owner's existing messages unchanged.
+Add "everything" Shortcut message: all health numbers plus glucose (t_f102)
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01DwAFzduK61g92sqzdfR3Bu
