@@ -57,7 +57,7 @@ Do steps 1–2 below in your first reply, report in one or two lines ("Set up on
    - Hide the Welcome/Sync ID modal: hide `#modalTitle`'s top-level container.
    - Views scroll inside `#app-main`, not the page.
    - Workout: `window.__noPreviewList=true`, `renderWorkoutPlan()`, click `#startPlanBtn`.
-5. **Write a new jsdom suite** `t_fNN.js`: copy the header of the newest one (`t_f86.js`). It loads `/home/claude/live_five.html` and waits 2.5 s. In `beforeParse` set `w.__noPreviewList = true` and stub `matchMedia`/`confirm`/`alert`. Use `check(label, cond)` and end with `ALL PASSED`. Run it alone first: `timeout 120 node t_fNN.js`. **Next free number: t_f103.**
+5. **Write a new jsdom suite** `t_fNN.js`: copy the header of the newest one (`t_f86.js`). It loads `/home/claude/live_five.html` and waits 2.5 s. In `beforeParse` set `w.__noPreviewList = true` and stub `matchMedia`/`confirm`/`alert`. Use `check(label, cond)` and end with `ALL PASSED`. Run it alone first: `timeout 120 node t_fNN.js`. **Next free number: t_f104.**
 6. **Full gate (one command, 10-min timeout):**
    ```
    ./run_all_tests.sh 2>&1 | grep -i "^FAIL\|PART\|TIMEOUT\|flaked" ; ./gate_verified.sh && echo GATE_OK
@@ -84,6 +84,8 @@ Do steps 1–2 below in your first reply, report in one or two lines ("Set up on
 - **Dates:** local only (see §3). Tests must use local date helpers too.
 
 ## 6. What's shipped (newest first)
+
+**2026-12-08: Home "Glucose" card for monitor users (t_f103).** New home card `glucoseToday` (`renderGlucoseToday()`, called from `renderGlucoseTrend()`): latest day with `glucoseAvg` shown as a big average (teal in 70-180, coral outside), a range bar with the low-high span, First/Low/High chips, and daily-average bars for the last 7 days. Hidden (class `gt-empty`) until a monitor has sent data; in `FITNESS_HIDDEN_KEYS` + `GLUCOSE_CARD_KEYS` so Food & fitness shows it once data exists; never in Workouts only. `hasGlucoseReadings()` now counts `glucoseAvg` too. Only the four daily numbers are stored; the individual readings are not.
 
 **2026-12-08: "Copy everything message" (t_f102).** `healthInboxMessage('everything')` = all health numbers plus the four glucose numbers in ONE message, for a phone whose Shortcut sends steps/heart/sleep and glucose together. Must be one send per run: the inbox is one document, so a second PATCH replaces the first before the app opens. Button in Settings > Integrations > Silent Apple Health sync; also in the setup sheet. Owner's 'steps'/'all' messages unchanged.
 

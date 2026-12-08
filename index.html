@@ -2278,6 +2278,11 @@ body.big-current .ex-current .set-row.done:not(.set-current) { opacity: 0.8; }
         <div style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" id="wpSnoozeBtn">Not now</button></div>
       </div>
 
+      <div class="timeline-card home-extra-card" data-card-key="glucoseToday" id="glucoseTodayCard">
+        <div class="timeline-title">Glucose</div>
+        <div id="gtodayBody"></div>
+      </div>
+
       <div class="timeline-card home-extra-card" data-card-key="glucoseTrend" id="glucoseTrendCard">
         <div class="timeline-title">Fasting glucose</div>
         <div id="gtBody"></div>
@@ -4805,9 +4810,9 @@ try { renderPaletteRow(); } catch (err) { console.error('renderPaletteRow failed
 // ── DASHBOARD LAYOUT (drag-and-drop card reordering + show/hide) ──
 let dashboardOrder = []; // array of data-card-key values, in the user's chosen order
 const EXERCISE_MODE_STAT_KEYS = new Set(['exercise', 'workoutVolume', 'planDay', 'weeklyGoal']); // the only Home stat cards shown in workouts-only mode
-const FITNESS_HIDDEN_KEYS = new Set(['day', 'dose', 'glucose', 'glucose2hr', 'glucoseTrend', 'labs', 'meds', 'milestoneProgress', 'milestoneRoadmap']); // treatment and medication cards
-const GLUCOSE_CARD_KEYS = new Set(['glucose', 'glucoseTrend']); // Food & fitness keeps these hidden until a glucose monitor has sent a reading
-function hasGlucoseReadings() { return entries.some(e => parseFloat(e.glucose) > 0); }
+const FITNESS_HIDDEN_KEYS = new Set(['day', 'dose', 'glucose', 'glucose2hr', 'glucoseToday', 'glucoseTrend', 'labs', 'meds', 'milestoneProgress', 'milestoneRoadmap']); // treatment and medication cards
+const GLUCOSE_CARD_KEYS = new Set(['glucose', 'glucoseToday', 'glucoseTrend']); // Food & fitness keeps these hidden until a glucose monitor has sent a reading
+function hasGlucoseReadings() { return entries.some(e => parseFloat(e.glucose) > 0 || parseFloat(e.glucoseAvg) > 0); }
 function cardModeHidden(key) { return (appMode === 'exercise' && !EXERCISE_MODE_STAT_KEYS.has(key)) || (appMode === 'fitness' && FITNESS_HIDDEN_KEYS.has(key) && !(GLUCOSE_CARD_KEYS.has(key) && hasGlucoseReadings())); }
 let weeklyGoal = 3, weeklyGoalStretch = false, weeklyGoalGym = true, gymVisits = [], meterSwitchDate = ''; // 'N workouts a week' ring on Home; synced in the settings doc
 let panelPrefs = {}; // { tellMeDay: bool, stretchCard: bool } - Settings > Screens. Missing = the default below.
@@ -4855,6 +4860,7 @@ CARD_CATALOG.milestoneProgress = { icon: '<svg width="1em" height="1em" viewBox=
 CARD_CATALOG.todaySummary = { icon: '<svg width="1em" height="1em" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>', label: 'Today' };
 CARD_CATALOG.weeklyGoal = { icon: '<svg width="1em" height="1em" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>', label: 'Weekly goal' };
 CARD_CATALOG.weightPlateau = { icon: '', label: 'Weight check' };
+CARD_CATALOG.glucoseToday = { icon: '', label: 'Glucose (monitor)' };
 CARD_CATALOG.glucoseTrend = { icon: '', label: 'Fasting glucose' };
 CARD_CATALOG.milestoneRoadmap = { icon: '<svg width="1em" height="1em" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.15em"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>', label: 'Milestone Roadmap' };
 
@@ -12448,8 +12454,25 @@ function glucoseSparkline(gs) {
   let marker = ''; if (gs.meter) { const d = 29 - daysBetweenDateStrs(gs.meter.date, today); if (d >= 0 && d <= 29) marker = `<line x1="${X(d)}" y1="4" x2="${X(d)}" y2="${H - 4}" stroke="var(--coral)" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${Math.min(X(d) + 3, W - 52)}" y="12" font-size="9" fill="var(--coral)">new meter</text>`; }
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Fasting glucose, last 30 days" style="display:block"><line x1="${pad}" y1="${Y(GLUCOSE_TARGET)}" x2="${W - pad}" y2="${Y(GLUCOSE_TARGET)}" stroke="var(--ink-soft)" stroke-width="1" stroke-dasharray="4 3"/><text x="${W - pad}" y="${Y(GLUCOSE_TARGET) - 3}" text-anchor="end" font-size="9" fill="var(--ink-soft)">target ${GLUCOSE_TARGET}</text>${marker}<polyline fill="none" stroke="var(--teal)" stroke-width="2" points="${pts.map(p => `${X(p.x)},${Y(p.g)}`).join(' ')}"/>${pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.g)}" r="2.5" fill="${p.g >= GLUCOSE_TARGET ? 'var(--coral)' : 'var(--teal)'}"/>`).join('')}</svg>`;
 }
+const GLUCOSE_RANGE_LOW = 70, GLUCOSE_RANGE_HIGH = 180; // standard in-range band for a glucose monitor
+function glucoseColor(v) { return v >= GLUCOSE_RANGE_LOW && v <= GLUCOSE_RANGE_HIGH ? 'var(--teal)' : 'var(--coral)'; }
+function renderGlucoseToday() {
+  const card = document.getElementById('glucoseTodayCard'), body = document.getElementById('gtodayBody'); if (!card || !body) return;
+  const days = entries.filter(e => e.date && parseFloat(e.glucoseAvg) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+  card.classList.toggle('gt-empty', !days.length); if (!days.length) { body.innerHTML = ''; return; }
+  const e = days[days.length - 1], f = v => Math.round(v), n = k => { const v = parseFloat(e[k]); return v > 0 ? v : null; };
+  const avg = parseFloat(e.glucoseAvg), lo = n('glucoseMin'), hi = n('glucoseMax'), first = n('glucose');
+  const label = e.date === todayStr() ? 'Today' : fmtDate(e.date);
+  const chip = (name, v) => v == null ? '' : `<div style="flex:1;text-align:center"><div style="font-size:11px;color:var(--ink-soft)">${name}</div><div style="font-size:18px;font-weight:800;color:${glucoseColor(v)}">${f(v)}</div></div>`;
+  const W = 300, H = 14, MIN = 40, MAX = 300, X = v => Math.max(0, Math.min(W, ((v - MIN) / (MAX - MIN)) * W));
+  const bar = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Today's glucose range" style="display:block;margin:8px 0 2px"><rect x="0" y="3" width="${W}" height="8" rx="4" fill="var(--line)"/><rect x="${X(GLUCOSE_RANGE_LOW)}" y="3" width="${X(GLUCOSE_RANGE_HIGH) - X(GLUCOSE_RANGE_LOW)}" height="8" fill="var(--teal)" opacity="0.28"/>${lo != null && hi != null ? `<rect x="${X(lo)}" y="1" width="${Math.max(3, X(hi) - X(lo))}" height="12" rx="3" fill="var(--ink-soft)" opacity="0.55"/>` : ''}<circle cx="${X(avg)}" cy="7" r="5" fill="${glucoseColor(avg)}" stroke="var(--card, #fff)" stroke-width="1.5"/></svg>`;
+  const last7 = days.slice(-7), bw = 30, bh = 46, mx = Math.max(GLUCOSE_RANGE_HIGH, ...last7.map(d => parseFloat(d.glucoseAvg)));
+  const bars = last7.length > 1 ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:8px">Daily average, last ${last7.length} days</div><svg viewBox="0 0 ${last7.length * bw} ${bh + 14}" width="100%" height="${bh + 14}" role="img" aria-label="Daily average glucose" style="display:block">${last7.map((d, i) => { const v = parseFloat(d.glucoseAvg), h = Math.max(3, (v / mx) * bh); return `<rect x="${i * bw + 5}" y="${bh - h}" width="${bw - 10}" height="${h}" rx="3" fill="${glucoseColor(v)}"/><text x="${i * bw + bw / 2}" y="${bh + 11}" text-anchor="middle" font-size="9" fill="var(--ink-soft)">${f(v)}</text>`; }).join('')}</svg>` : '';
+  body.innerHTML = `<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:34px;font-weight:800;line-height:1;color:${glucoseColor(avg)}">${f(avg)}</span><span style="font-size:13px;color:var(--ink-soft)">mg/dL average · ${label}</span></div>${bar}<div style="display:flex;gap:6px;margin-top:6px">${chip('First', first)}${chip('Low', lo)}${chip('High', hi)}</div><div style="font-size:11px;color:var(--ink-soft);margin-top:6px">Target ${GLUCOSE_RANGE_LOW}-${GLUCOSE_RANGE_HIGH}. Readings reach Apple Health about 3 hours late.</div>${bars}`;
+}
 let gtMarking = false;
 function renderGlucoseTrend() {
+  try { renderGlucoseToday(); } catch (err) { console.error(err); }
   const card = document.getElementById('glucoseTrendCard'), body = document.getElementById('gtBody'); if (!card || !body) return;
   const gs = glucoseSummary(); card.classList.toggle('gt-empty', !gs); if (!gs) { body.innerHTML = ''; return; }
   const m = gs.meter, f = v => Math.round(v);
