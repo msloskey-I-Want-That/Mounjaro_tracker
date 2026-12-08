@@ -3683,6 +3683,13 @@ body.big-current .ex-current .set-row.done:not(.set-current) { opacity: 0.8; }
             </div>
             <button class="btn btn-ghost btn-sm" id="switchIdBtn">Switch</button>
           </div>
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Start fresh on this phone</div>
+              <div class="settings-row-sub">Clears this phone and starts a brand-new empty account. The old account is kept, not deleted.</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="startFreshBtn">Start fresh</button>
+          </div>
         </div>
       </div>
 
@@ -21906,6 +21913,20 @@ document.getElementById('switchIdBtn').addEventListener('click', () => {
   document.getElementById('existingIdInput').value = '';
   showSyncModal(false);
 });
+
+// Start fresh: this phone lets go of the current account and the Welcome screen makes a new empty one. Nothing is deleted in the
+// cloud, so whoever's data was showing (e.g. the owner's, via a shared link) stays safe and can be reopened with its Sync ID.
+function startFreshOnThisPhone() {
+  let ok = false;
+  try { ok = confirm('Start fresh on this phone?\n\nThis phone will stop showing the current data and start a brand-new, empty account.\n\nThe old data is NOT deleted. To get back to it later, use "Switch" and paste this Sync ID:\n' + (syncId || '') + '\n\nOK = start fresh\nCancel = keep everything as it is'); } catch (err) { /* ignore */ }
+  if (!ok) return false;
+  try { if (unsub) unsub(); if (unsubSettings) unsubSettings(); if (unsubLabs) unsubLabs(); if (unsubInbox) unsubInbox(); } catch (err) { /* ignore */ }
+  wipeAccountLocalState();
+  try { localStorage.removeItem('mounjaro-sync-id'); } catch (err) { /* ignore */ }
+  reloadApp(); // comes back with no account, so the Welcome screen makes a new one
+  return true;
+}
+document.getElementById('startFreshBtn').addEventListener('click', startFreshOnThisPhone);
 
 document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
   const b = parseFloat(document.getElementById('setBaseline').value);
