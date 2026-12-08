@@ -1702,7 +1702,7 @@ body.big-current .ex-current .set-row.done:not(.set-current) { opacity: 0.8; }
         <div class="chip welcome-mode-chip" data-mode-choice="fitness">Food &amp; fitness</div>
         <div class="chip welcome-mode-chip" data-mode-choice="exercise">Workouts only</div>
       </div>
-      <div id="welcomeWeightFields" style="display:none;margin-bottom:12px">
+      <div id="welcomeWeightFields" style="margin-bottom:12px">
         <div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">Your own numbers (lb), so nothing starts with someone else's.</div>
         <div style="display:flex;gap:8px"><input class="modal-input" id="welcomeStartWeight" type="number" inputmode="decimal" placeholder="Starting weight" style="flex:1;min-width:0;margin-bottom:0"><input class="modal-input" id="welcomeGoalWeight" type="number" inputmode="decimal" placeholder="Goal weight" style="flex:1;min-width:0;margin-bottom:0"></div>
         <div id="welcomeWeightErr" style="display:none;color:var(--coral);font-size:12px;font-weight:700;margin-top:6px">Enter both weights (50 to 700 lb) to continue.</div>
@@ -6581,12 +6581,12 @@ function showSyncModal(isNew) {
     document.getElementById('modalExistingSection').style.display = 'none';
     document.getElementById('modalTitle').textContent = 'Welcome';
     document.getElementById('modalSub').textContent = 'Your Sync ID lets you access your data on any device. Save it somewhere safe — you\'ll need it to connect other devices.';
-    document.querySelectorAll('.welcome-mode-chip').forEach(c => { c.onclick = () => { document.querySelectorAll('.welcome-mode-chip').forEach(o => o.classList.toggle('on', o === c)); document.getElementById('welcomeWeightFields').style.display = c.dataset.modeChoice === 'fitness' ? '' : 'none'; }; });
+    document.querySelectorAll('.welcome-mode-chip').forEach(c => { c.onclick = () => { document.querySelectorAll('.welcome-mode-chip').forEach(o => o.classList.toggle('on', o === c)); document.getElementById('welcomeWeightFields').style.display = c.dataset.modeChoice === 'exercise' ? 'none' : ''; }; });
     document.getElementById('useNewIdBtn').onclick = () => {
       const chosenMode = (document.querySelector('.welcome-mode-chip.on') || {}).dataset?.modeChoice || 'full';
       const chosenName = (document.getElementById('welcomeName').value || '').trim();
       let startWeights = null;
-      if (chosenMode === 'fitness') { // their own numbers, never the app's defaults
+      if (chosenMode !== 'exercise') { // their own numbers, never the app's defaults (Everything and Food & fitness both show weight goals)
         const bw = parseFloat(document.getElementById('welcomeStartWeight').value), gw = parseFloat(document.getElementById('welcomeGoalWeight').value), errEl = document.getElementById('welcomeWeightErr');
         if (!(bw >= 50 && bw <= 700) || !(gw >= 50 && gw <= 700)) { errEl.style.display = ''; return; }
         errEl.style.display = 'none'; startWeights = { baselineWeight: bw, goalWeight: gw };
@@ -6599,7 +6599,7 @@ function showSyncModal(isNew) {
       setAppModeLocal(chosenMode, chosenName);
       startListening();
       const startFields = { appMode, userName: userDisplayName };
-      if (appMode === 'exercise' || appMode === 'fitness') { workoutPlanMode = 'custom'; startFields.workoutPlanMode = 'custom'; } // they build their own routine, not the A/B split
+      workoutPlanMode = 'custom'; startFields.workoutPlanMode = 'custom'; // a new account builds its own routine, never the owner's Push/Pull/Legs plan
       if (startWeights) { baselineWeight = startWeights.baselineWeight; goalWeight = startWeights.goalWeight; Object.assign(startFields, startWeights); }
       const wrote = setDoc(doc(db, 'trackers', newId, 'meta', 'settings'), startFields, { merge: true }).catch(err => console.error(err));
       if (hadId) Promise.race([wrote, new Promise(r => setTimeout(r, 3000))]).then(reloadApp); // reload so none of the previous account's settings stay in memory

@@ -1,7 +1,7 @@
-Add Injection day setting (choose the weekday of the weekly dose)
+New accounts ask for their own weights and start with an empty routine (t_f100)
 
-- Settings > Injection day (default Saturday); banner, countdown and due/overdue follow it
-- New suite t_f98; HANDOFF.md updated
+- Welcome asks for start/goal weight in Everything and Food & fitness, not just Food & fitness.
+- Every new account starts on the build-your-own routine instead of the owner's Push/Pull/Legs plan.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01DwAFzc9Pbp9peYrfMpvs3Z
+Claude-Session: https://claude.ai/code/session_01DwAFzduK61g92sqzdfR3Bu
