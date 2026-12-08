@@ -1,6 +1,6 @@
 # My Health Tracker (Mounjaro_tracker) — Handoff for Claude
 
-_Last updated: 2026-12-08 Welcome asks for own weights (t_f100). Read this whole file before touching the app. It is everything needed to edit, test and ship changes on your own. The same text lives in the claude.ai Project "Home Projects" as `claude/mounjaro-tracker-status.md`, and in the repo as `HANDOFF.md`. When you ship, update BOTH (Project doc via `project_write`, repo file in the same commit)._
+_Last updated: 2026-12-08 Glucose monitor sync (t_f101). Read this whole file before touching the app. It is everything needed to edit, test and ship changes on your own. The same text lives in the claude.ai Project "Home Projects" as `claude/mounjaro-tracker-status.md`, and in the repo as `HANDOFF.md`. When you ship, update BOTH (Project doc via `project_write`, repo file in the same commit)._
 
 ## 0. What Mike pastes to start a chat
 
@@ -57,7 +57,7 @@ Do steps 1–2 below in your first reply, report in one or two lines ("Set up on
    - Hide the Welcome/Sync ID modal: hide `#modalTitle`'s top-level container.
    - Views scroll inside `#app-main`, not the page.
    - Workout: `window.__noPreviewList=true`, `renderWorkoutPlan()`, click `#startPlanBtn`.
-5. **Write a new jsdom suite** `t_fNN.js`: copy the header of the newest one (`t_f86.js`). It loads `/home/claude/live_five.html` and waits 2.5 s. In `beforeParse` set `w.__noPreviewList = true` and stub `matchMedia`/`confirm`/`alert`. Use `check(label, cond)` and end with `ALL PASSED`. Run it alone first: `timeout 120 node t_fNN.js`. **Next free number: t_f101.**
+5. **Write a new jsdom suite** `t_fNN.js`: copy the header of the newest one (`t_f86.js`). It loads `/home/claude/live_five.html` and waits 2.5 s. In `beforeParse` set `w.__noPreviewList = true` and stub `matchMedia`/`confirm`/`alert`. Use `check(label, cond)` and end with `ALL PASSED`. Run it alone first: `timeout 120 node t_fNN.js`. **Next free number: t_f102.**
 6. **Full gate (one command, 10-min timeout):**
    ```
    ./run_all_tests.sh 2>&1 | grep -i "^FAIL\|PART\|TIMEOUT\|flaked" ; ./gate_verified.sh && echo GATE_OK
@@ -84,6 +84,8 @@ Do steps 1–2 below in your first reply, report in one or two lines ("Set up on
 - **Dates:** local only (see §3). Tests must use local date helpers too.
 
 ## 6. What's shipped (newest first)
+
+**2026-12-08: glucose monitor sync for Mike's dad, Dexcom G7 via Apple Health (t_f101).** Dexcom G7 app > Connections > Apple Health shares glucose with a 3-hour delay (Dexcom's own limit). The Shortcut sends a new `healthInboxMessage('glucose')` (Settings > Apple Health > "Copy glucose message"): `glucose` = the day's first reading (used as fasting, FIRSTGLUCOSE), `glucoseAvg`, `glucoseMin`, `glucoseMax` (mg/dL, bounds 20–600; added to `HEALTH_FIELDS` and `HEALTH_SYNC_FIELD_BOUNDS`). The owner's 'steps'/'all' messages are unchanged and blanks never erase saved numbers. The Home "Fasting glucose" card (`renderGlucoseTrend`) shows a "Today (monitor): average / low / high" line. In Food & fitness mode the glucose cards (`GLUCOSE_CARD_KEYS`: glucose, glucoseTrend) stay hidden until `hasGlucoseReadings()`; dose, labs, milestones stay hidden. The Charts "Glucose Trend" chart is still `full-only`. "Hourly" = Shortcut automation on app-open triggers (Health can't be read while locked) with an hour throttle inside the Shortcut; iOS has no unlock trigger and no reliable timed run on a locked phone.
 
 **2026-12-08: new accounts no longer inherit Mike's numbers (t_f100).** After Start fresh, Mike's dad still saw baseline/goal weight 242/197, the PPL plan, dose, milestones and roadmap: those are built-in defaults of the "Everything" mode. The Welcome screen now asks for start and goal weight in Everything and Food & fitness (hidden only for Workouts only), and every new account starts on the build-your-own routine (`workoutPlanMode = 'custom'`). Still Mike's in Everything mode: `TREATMENT_START` (2026-07-18) drives the dose schedule, milestones and roadmap; for a person who isn't on the medication, tell them to pick Food & fitness.
 

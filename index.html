@@ -4122,6 +4122,7 @@ body.big-current .ex-current .set-row.done:not(.set-current) { opacity: 0.8; }
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonStepsBtn" type="button">Copy starter message</button>
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonAllBtn" type="button">Copy full message</button>
             <button class="btn btn-secondary btn-sm" id="copyHealthJsonWrapBtn" type="button">Copy wrapper message</button>
+            <button class="btn btn-secondary btn-sm" id="copyHealthJsonGlucoseBtn" type="button">Copy glucose message</button>
           </div>
           <div id="healthCopyMsg" class="hs-status"></div>
           <div class="settings-row" style="align-items:center">
@@ -4340,7 +4341,8 @@ const HEALTH_SYNC_FIELD_BOUNDS = {
   activeCal: [0, 10000],
   distanceMi: [0, 200],
   walkDistanceMi: [0, 200],
-  hrv: [0, 300]
+  hrv: [0, 300],
+  glucose: [20, 600], glucoseAvg: [20, 600], glucoseMin: [20, 600], glucoseMax: [20, 600] // CGM (e.g. Dexcom via Apple Health), mg/dL
 };
 // Reads a number the way a person would, but never half-reads: "6,200" is 6200 and "7,5" is 7.5, while text such as
 // "7h 12m", "6200 steps" or "Core" is rejected (parseFloat would quietly have taken 7, 6200 or nothing).
@@ -4425,7 +4427,7 @@ try {
 // A Shortcut can PATCH a day's entry straight into Firestore. Those writes skip the URL path's checks above, so every
 // health field is checked again when it is READ: a value outside its plausible range (or text where a number belongs)
 // is ignored locally (the database is left alone) and listed in Settings so the Shortcut can be fixed.
-const HEALTH_FIELDS = ['steps', 'restHR', 'sleepHrs', 'healthMin', 'sleepScore', 'activeCal', 'distanceMi', 'hrv'];
+const HEALTH_FIELDS = ['steps', 'restHR', 'sleepHrs', 'healthMin', 'sleepScore', 'activeCal', 'distanceMi', 'hrv', 'glucose', 'glucoseAvg', 'glucoseMin', 'glucoseMax'];
 var healthIgnored = [];
 // ── HEALTH INBOX ── the Shortcut sends ONE request with everything it read to meta/healthInbox. The app does the careful part:
 // it checks each number, skips blanks (so a missing reading never erases a good one), picks the right day, and files it.
@@ -4516,9 +4518,10 @@ function healthSyncWhen(ms) {
 }
 function healthSyncStale() { const t = lastHealthSyncAt(); return t != null && Date.now() - t > 36 * 3600 * 1000 ? t : null; } // only once it has worked at least once
 function healthInboxUrl() { return `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/trackers/${syncId || 'YOUR-SYNC-ID'}/meta/healthInbox?key=${firebaseConfig.apiKey}`; }
-const HEALTH_MESSAGE_WORDS = { date: 'DATE', steps: 'STEPS', restHR: 'RESTINGHR', sleepHrs: 'SLEEPHOURS', healthMin: 'EXERCISEMIN', sleepScore: 'SLEEPSCORE', activeCal: 'ACTIVECAL', distanceMi: 'MILES', hrv: 'HRV', healthSyncedAt: 'NOW' };
+const HEALTH_MESSAGE_WORDS = { date: 'DATE', steps: 'STEPS', restHR: 'RESTINGHR', sleepHrs: 'SLEEPHOURS', healthMin: 'EXERCISEMIN', sleepScore: 'SLEEPSCORE', activeCal: 'ACTIVECAL', distanceMi: 'MILES', hrv: 'HRV', glucose: 'FIRSTGLUCOSE', glucoseAvg: 'GLUCOSEAVG', glucoseMin: 'GLUCOSELOW', glucoseMax: 'GLUCOSEHIGH', healthSyncedAt: 'NOW' };
 function healthInboxMessage(kind) {
   if (kind === 'wrap') return '{"fields":{"q":{"stringValue":"TEXT"}}}';
+  if (kind === 'glucose') return '{"fields":{' + ['date', 'glucose', 'glucoseAvg', 'glucoseMin', 'glucoseMax', 'healthSyncedAt'].map(k => `"${k}":{"stringValue":"${HEALTH_MESSAGE_WORDS[k]}"}`).join(',') + '}}';
   const keys = kind === 'steps' ? ['date', 'steps', 'healthSyncedAt'] : ['date', 'steps', 'restHR', 'sleepHrs', 'healthMin', 'sleepScore', 'activeCal', 'distanceMi', 'hrv', 'healthSyncedAt'];
   return '{"fields":{' + keys.map(k => `"${k}":{"stringValue":"${HEALTH_MESSAGE_WORDS[k]}"}`).join(',') + '}}';
 }
@@ -4547,6 +4550,10 @@ function buildHealthSetupSheet() {
     '',
     'MESSAGE (all numbers)',
     healthInboxMessage('all'),
+    '',
+    'MESSAGE (glucose monitor, e.g. Dexcom through Apple Health: one reading-summary per day)',
+    healthInboxMessage('glucose'),
+    'FIRSTGLUCOSE = the day\'s first reading (used as fasting), GLUCOSEAVG / GLUCOSELOW / GLUCOSEHIGH = today\'s average, lowest and highest, all mg/dL. Dexcom G7 reaches Apple Health about 3 hours late.',
     '',
     'IF YOUR SHORTCUT ALREADY BUILDS A TEXT LIKE ?steps=...&hrv=... (the old Open URL way) you can keep it',
     'Add a second Text action containing this, and replace TEXT with the first Text (the variable named Text). Then send that with Get Contents of URL instead of Open URL.',
@@ -4611,6 +4618,7 @@ async function testHealthRest() {
   copy('copyHealthJsonStepsBtn', () => healthInboxMessage('steps'), 'starter message');
   copy('copyHealthJsonAllBtn', () => healthInboxMessage('all'), 'full message');
   copy('copyHealthJsonWrapBtn', () => healthInboxMessage('wrap'), 'wrapper message');
+  copy('copyHealthJsonGlucoseBtn', () => healthInboxMessage('glucose'), 'glucose message');
 })();
 (function wireHealthRestTest() { const b = document.getElementById('testHealthRestBtn'); if (b) b.addEventListener('click', testHealthRest); })();
 (function wireHealthSetup() {
@@ -4792,7 +4800,9 @@ try { renderPaletteRow(); } catch (err) { console.error('renderPaletteRow failed
 let dashboardOrder = []; // array of data-card-key values, in the user's chosen order
 const EXERCISE_MODE_STAT_KEYS = new Set(['exercise', 'workoutVolume', 'planDay', 'weeklyGoal']); // the only Home stat cards shown in workouts-only mode
 const FITNESS_HIDDEN_KEYS = new Set(['day', 'dose', 'glucose', 'glucose2hr', 'glucoseTrend', 'labs', 'meds', 'milestoneProgress', 'milestoneRoadmap']); // treatment and medication cards
-function cardModeHidden(key) { return (appMode === 'exercise' && !EXERCISE_MODE_STAT_KEYS.has(key)) || (appMode === 'fitness' && FITNESS_HIDDEN_KEYS.has(key)); }
+const GLUCOSE_CARD_KEYS = new Set(['glucose', 'glucoseTrend']); // Food & fitness keeps these hidden until a glucose monitor has sent a reading
+function hasGlucoseReadings() { return entries.some(e => parseFloat(e.glucose) > 0); }
+function cardModeHidden(key) { return (appMode === 'exercise' && !EXERCISE_MODE_STAT_KEYS.has(key)) || (appMode === 'fitness' && FITNESS_HIDDEN_KEYS.has(key) && !(GLUCOSE_CARD_KEYS.has(key) && hasGlucoseReadings())); }
 let weeklyGoal = 3, weeklyGoalStretch = false, weeklyGoalGym = true, gymVisits = [], meterSwitchDate = ''; // 'N workouts a week' ring on Home; synced in the settings doc
 let panelPrefs = {}; // { tellMeDay: bool, stretchCard: bool } - Settings > Screens. Missing = the default below.
 const PANEL_PREFS = [
@@ -12437,7 +12447,9 @@ function renderGlucoseTrend() {
   const card = document.getElementById('glucoseTrendCard'), body = document.getElementById('gtBody'); if (!card || !body) return;
   const gs = glucoseSummary(); card.classList.toggle('gt-empty', !gs); if (!gs) { body.innerHTML = ''; return; }
   const m = gs.meter, f = v => Math.round(v);
-  body.innerHTML = `<div style="font-size:14px;line-height:1.5"><b>Last: ${gs.last.g}</b> mg/dL on ${fmtDate(gs.last.date)}${gs.avg7 != null ? ` · 7-day average <b>${f(gs.avg7)}</b>` : ''}</div>
+  const dayStats = entries.filter(e => e.date && parseFloat(e.glucoseAvg) > 0).sort((a, b) => a.date < b.date ? -1 : 1).pop(); // from a glucose monitor
+  const dayLine = dayStats ? `<div class="gt-day" style="font-size:13px;margin-bottom:4px">${dayStats.date === todayStr() ? 'Today' : fmtDate(dayStats.date)} (monitor): average <b>${f(parseFloat(dayStats.glucoseAvg))}</b>${parseFloat(dayStats.glucoseMin) > 0 ? ` · low <b>${f(parseFloat(dayStats.glucoseMin))}</b>` : ''}${parseFloat(dayStats.glucoseMax) > 0 ? ` · high <b>${f(parseFloat(dayStats.glucoseMax))}</b>` : ''} mg/dL</div>` : '';
+  body.innerHTML = dayLine + `<div style="font-size:14px;line-height:1.5"><b>Last: ${gs.last.g}</b> mg/dL on ${fmtDate(gs.last.date)}${gs.avg7 != null ? ` · 7-day average <b>${f(gs.avg7)}</b>` : ''}</div>
     <div style="font-size:13px;color:var(--ink-soft);margin:2px 0 8px"><b style="color:${gs.above14 ? 'var(--coral)' : 'var(--teal)'}">${gs.above14} of ${gs.n14}</b> readings in the last 14 days were at or above ${GLUCOSE_TARGET}${gs.n14 >= 3 && gs.nPrev14 >= 3 ? `. The 14 days before averaged ${f(gs.avgPrev14)}, these 14 average ${f(gs.avg14)}.` : '.'}</div>
     ${glucoseSparkline(gs)}
     ${m ? `<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">New meter marked ${fmtDate(m.date)}.${m.beforeAvg != null && m.afterAvg != null ? ` Before: average ${f(m.beforeAvg)} (${m.before.length} readings). Since: average ${f(m.afterAvg)} (${m.after.length}). A new meter can read a little differently.` : ' Not enough readings on both sides yet to compare.'} <button type="button" class="routine-edit-link" data-gt="clear">Remove marker</button></div>`

@@ -1,7 +1,9 @@
-New accounts ask for their own weights and start with an empty routine (t_f100)
+Glucose monitor sync (Dexcom via Apple Health) (t_f101)
 
-- Welcome asks for start/goal weight in Everything and Food & fitness, not just Food & fitness.
-- Every new account starts on the build-your-own routine instead of the owner's Push/Pull/Legs plan.
+- Shortcut message with first/avg/low/high glucose; validated, filed per day.
+- Home glucose card shows the day's average, low and high.
+- Food & fitness shows glucose cards once a reading exists; doses stay hidden.
+- Owner's existing messages unchanged.
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01DwAFzduK61g92sqzdfR3Bu
